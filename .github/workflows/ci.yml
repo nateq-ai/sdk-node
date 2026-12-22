@@ -72,7 +72,7 @@ jobs:
         run: |
           node -e "
             const { Nateq, NateqError } = require('@nateq/sdk');
-            const key = 'tg_test_' + 'a'.repeat(50);
+            const key = 'nq_test_' + 'a'.repeat(50);
             const c = new Nateq({ apiKey: key });
             if (typeof c.emails.send !== 'function') throw new Error('emails.send missing');
             if (typeof NateqError !== 'function') throw new Error('NateqError missing');
@@ -85,7 +85,7 @@ jobs:
         run: |
           node --input-type=module -e "
             import { Nateq } from '@nateq/sdk';
-            const c = new Nateq({ apiKey: 'tg_live_' + 'b'.repeat(50) });
+            const c = new Nateq({ apiKey: 'nq_live_' + 'b'.repeat(50) });
             if (typeof c.emails.list !== 'function') throw new Error('emails.list missing');
             console.log('ESM ok on node ' + process.versions.node);
           "

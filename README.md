@@ -62,7 +62,7 @@ The SDK reads `NATEQ_API_KEY` from the environment by default, which keeps the k
 
 ```bash
 # .env — never commit this
-NATEQ_API_KEY=tg_live_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+NATEQ_API_KEY=nq_live_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ```
 
 Or pass it explicitly, ideally from a secret manager:
@@ -71,7 +71,7 @@ Or pass it explicitly, ideally from a secret manager:
 const nateq = new Nateq({ apiKey: await secrets.get("nateq-api-key") });
 ```
 
-Keys are environment-scoped by prefix: `tg_live_` for production, `tg_test_` for sandbox.
+Keys are environment-scoped by prefix: `nq_live_` for production, `nq_test_` for sandbox. Older keys that start with `tg_live_` or `tg_test_` keep working.
 
 ### How the SDK protects your key
 

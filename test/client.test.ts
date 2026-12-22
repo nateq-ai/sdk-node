@@ -10,7 +10,7 @@ import {
   NateqValidationError,
 } from "../src/index.js";
 
-const KEY = "tg_test_" + "a".repeat(50);
+const KEY = "nq_test_" + "a".repeat(50);
 
 function jsonResponse(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
@@ -57,10 +57,14 @@ describe("configuration", () => {
 
   it.each([
     ["wrong prefix", "sk_live_" + "a".repeat(50)],
-    ["too short", "tg_live_abc"],
+    ["too short", "nq_live_abc"],
     ["untrimmed", ` ${KEY} `],
   ])("rejects a malformed key: %s", (_label, key) => {
     expect(() => new Nateq({ apiKey: key })).toThrow(NateqConfigurationError);
+  });
+
+  it.each(["nq_live_", "nq_test_", "tg_live_", "tg_test_"])("accepts a %s key", (prefix) => {
+    expect(() => new Nateq({ apiKey: prefix + "a".repeat(43) })).not.toThrow();
   });
 
   it("refuses to send the key over plain http", () => {

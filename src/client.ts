@@ -5,7 +5,9 @@ import { Transport, type FetchLike } from "./http.js";
 const VERSION = "0.1.0";
 
 /** Recognised API-key prefixes, mirroring the API's own validation. */
-const KEY_PREFIXES = ["tg_live_", "tg_test_"] as const;
+const KEY_PREFIXES = ["nq_live_", "nq_test_"] as const;
+/** Prefixes of keys issued before the rename. The API still accepts them. */
+const LEGACY_KEY_PREFIXES = ["tg_live_", "tg_test_"] as const;
 const MIN_KEY_LENGTH = 50;
 
 export interface NateqOptions {
@@ -42,7 +44,7 @@ function resolveApiKey(explicit?: string): string {
   }
   // Validate locally so an obviously bad key fails fast, without a round-trip
   // that would put the credential on the wire.
-  if (!KEY_PREFIXES.some((p) => key.startsWith(p))) {
+  if (![...KEY_PREFIXES, ...LEGACY_KEY_PREFIXES].some((p) => key.startsWith(p))) {
     throw new NateqConfigurationError(
       `Invalid API key format: expected it to start with ${KEY_PREFIXES.join(" or ")}.`,
     );
