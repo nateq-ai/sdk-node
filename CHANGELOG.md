@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/nateq-ai/sdk-node/compare/v0.2.0...v0.3.0) (2026-12-22)
+
+
+### Features
+
+* accept API keys with the nq_live_ and nq_test_ prefixes ([93874cb](https://github.com/nateq-ai/sdk-node/commit/93874cb922be12ae149e13cc2b2df436f0883d0b))
+
+
+### Bug Fixes
+
+* point package homepage to developers.nateq.io ([6c6df0c](https://github.com/nateq-ai/sdk-node/commit/6c6df0c292cab3f419fe5f228142251b3c4975d2))
+* point package homepage to developers.nateq.io ([263cf56](https://github.com/nateq-ai/sdk-node/commit/263cf56d0ce26f75cf90c8d86fb104c74f5966ed))
+
 ## [0.2.0](https://github.com/nateq-ai/sdk-node/compare/v0.1.0...v0.2.0) (2026-07-17)
 
 
