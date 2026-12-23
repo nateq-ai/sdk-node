@@ -15,8 +15,13 @@ export interface Envelope<T> {
   };
 }
 
-/** Validates an id and encodes it for use in a path. */
+/**
+ * Encodes an id for use as one path segment.
+ *
+ * `.` and `..` survive URL encoding, and would send the request to another endpoint.
+ */
 export function pathId(id: string): string {
+  if (id === "." || id === "..") throw new NateqValidationError("`id` is not valid.");
   return encodeURIComponent(required("id", id));
 }
 
@@ -32,7 +37,14 @@ export function requireChange(params: object): void {
 }
 
 export function idempotency(key: string | undefined): Record<string, string> | undefined {
-  return key === undefined ? undefined : { "Idempotency-Key": key };
+  if (key === undefined) return undefined;
+  // The same rule the API applies.
+  if (!/^[\x21-\x7E]{1,255}$/.test(key)) {
+    throw new NateqValidationError(
+      "`idempotencyKey` must be 1 to 255 printable ASCII characters without spaces.",
+    );
+  }
+  return { "Idempotency-Key": key };
 }
 
 export function toPage<T>({ data, meta }: Envelope<T[] | null>): Page<T> {

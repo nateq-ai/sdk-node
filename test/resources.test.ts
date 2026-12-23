@@ -123,6 +123,25 @@ describe("contacts", () => {
   });
 });
 
+describe("untrusted input", () => {
+  it.each([".", "..", " "])("refuses the id %j before any request", async (id) => {
+    const { nateq, calls } = setup([]);
+    await expect(nateq.contacts.delete(id)).rejects.toThrow(NateqValidationError);
+    await expect(nateq.conversations.close(id)).rejects.toThrow(NateqValidationError);
+    await expect(nateq.emails.get(id)).rejects.toThrow(NateqValidationError);
+    expect(calls).toHaveLength(0);
+  });
+
+  it.each(["k\r\nX-Evil: 1", "k\n", "", "has space", "k".repeat(256)])(
+    "refuses the idempotency key %j before any request",
+    async (idempotencyKey) => {
+      const { nateq, calls } = setup([]);
+      await expect(nateq.contacts.create({ source: "api", idempotencyKey })).rejects.toThrow(NateqValidationError);
+      expect(calls).toHaveLength(0);
+    },
+  );
+});
+
 describe("files", () => {
   const URL_ = "https://bucket.example.com/key?X-Amz-Signature=topsecret";
   const presigned = () => ok({ fileId: "f1", uploadUrl: URL_ });
