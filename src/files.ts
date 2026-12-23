@@ -53,6 +53,9 @@ export class Files {
     if (!contentType) {
       throw new NateqValidationError(`Cannot tell the type of \`${filename}\`. Pass \`contentType\`.`);
     }
+    if (!/^[\x20-\x7E]+$/.test(contentType)) {
+      throw new NateqValidationError("`contentType` is not valid.");
+    }
 
     const { data: target } = await this.transport.request<
       Envelope<{ fileId?: string; uploadUrl?: string } | null>

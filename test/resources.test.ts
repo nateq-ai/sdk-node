@@ -173,6 +173,7 @@ describe("files", () => {
     const { nateq, calls } = setup([]);
     await expect(nateq.files.upload({ ...pdf, data: new Uint8Array() })).rejects.toThrow(NateqValidationError);
     await expect(nateq.files.upload({ ...pdf, filename: "a.unknown" })).rejects.toThrow(NateqValidationError);
+    await expect(nateq.files.upload({ ...pdf, contentType: "a/b\r\nX-Evil: 1" })).rejects.toThrow(NateqValidationError);
     expect(calls).toHaveLength(0);
   });
 
