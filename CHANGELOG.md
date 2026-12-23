@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/nateq-ai/sdk-node/compare/v0.3.0...v0.4.0) (2026-12-23)
+
+
+### Features
+
+* add contacts, conversations, WhatsApp, files and webhooks ([#4](https://github.com/nateq-ai/sdk-node/issues/4)) ([ad6b97f](https://github.com/nateq-ai/sdk-node/commit/ad6b97f99641d19058cfec94b5f80b2c959026f9))
+
 ## [0.3.0](https://github.com/nateq-ai/sdk-node/compare/v0.2.0...v0.3.0) (2026-12-22)
 
 
