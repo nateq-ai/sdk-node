@@ -4,7 +4,7 @@
 [![CI](https://github.com/nateq-ai/sdk-node/actions/workflows/ci.yml/badge.svg)](https://github.com/nateq-ai/sdk-node/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
-Official Node.js SDK for the [Nateq](https://nateq.io) API.
+Official Node.js SDK for the [Nateq](https://nateq.io) API. Send email and WhatsApp messages, reply to customers, sync contacts, upload files and receive webhooks.
 
 Works with any Node.js server framework — Express, Fastify, NestJS, Next.js route handlers, background workers. Zero runtime dependencies, ESM + CommonJS, fully typed.
 
@@ -17,6 +17,11 @@ Works with any Node.js server framework — Express, Fastify, NestJS, Next.js ro
 - [Authentication](#authentication) — keys, scopes, and how the SDK protects them
 - [Sending email](#sending-email)
 - [Reading email](#reading-email)
+- [Contacts](#contacts)
+- [Conversations](#conversations)
+- [WhatsApp templates](#whatsapp-templates)
+- [Files](#files)
+- [Webhooks](#webhooks)
 - [Errors](#errors)
 - [Retries and duplicate sends](#retries-and-duplicate-sends)
 - [Configuration](#configuration)
@@ -55,6 +60,14 @@ Create an API key in the Nateq developer portal and grant it the scopes it needs
 | --- | --- |
 | `emails:send` | `emails.send()` |
 | `emails:read` | `emails.get()`, `emails.list()` |
+| `contacts:read` | `contacts.list()` |
+| `contacts:write` | Creating, updating and deleting contacts |
+| `conversations:read` | `conversations.list()`, `get()`, `messages()` |
+| `conversations:write` | `conversations.reply()`, `close()`, `reopen()` |
+| `templates:write` | `whatsapp.sendTemplate()` |
+| `files:read` | `files.get()`, `files.downloadUrl()` |
+| `files:write` | `files.upload()`, `files.delete()` |
+| `webhooks:manage` | Everything under `webhooks` |
 
 Grant only what the key needs — a key that just sends mail should not carry `emails:read`.
 
@@ -95,7 +108,7 @@ await nateq.emails.send({
   htmlBody: "<p>Tracking: <b>ABC123</b></p>",
   plainTextBody: "Tracking: ABC123",
   fromName: "Acme Support",
-  attachmentIds: ["6f1c…"], // ids of files already uploaded to Nateq
+  attachmentIds: [file.id], // from nateq.files.upload()
   headers: { "X-Campaign": "shipping" },
 });
 ```
@@ -132,6 +145,169 @@ const { emails, total } = await nateq.emails.list({
 
 `list()` returns newest first. `limit` defaults to 50 and is capped at 100 by the API; page with `offset`.
 
+## Contacts
+
+Use `upsert()` to sync contacts from your own system. It matches on `externalId`, then `email`, then `phone`, and creates the contact when nothing matches:
+
+```ts
+const { id, created, warning } = await nateq.contacts.upsert({
+  externalId: "crm-1042",
+  email: "sara@example.com",
+  name: "Sara",
+  customFields: { plan: "gold" },
+});
+```
+
+Up to 1000 at a time. A bad row does not throw, so check for failures:
+
+```ts
+const batch = await nateq.contacts.upsertBatch([
+  { externalId: "crm-1", email: "a@example.com" },
+  { externalId: "crm-2", phone: "+966500000000" },
+]);
+
+for (const row of batch.results) {
+  if (row.error) console.warn(`Row ${row.index}: ${row.error.message}`);
+}
+```
+
+The rest:
+
+```ts
+const { items, total, nextPage } = await nateq.contacts.list({ search: "sara", hasEmail: true, page: 1 });
+
+await nateq.contacts.create({ source: "website", email: "sara@example.com" });
+await nateq.contacts.update(id, { isVip: true }); // changes only what you pass
+await nateq.contacts.delete(id);
+```
+
+## Conversations
+
+```ts
+const page = await nateq.conversations.list({ status: "open", channel: "whatsapp", limit: 20 });
+
+if (page.nextCursor) {
+  const older = await nateq.conversations.list({ status: "open", channel: "whatsapp", before: page.nextCursor });
+}
+```
+
+You see only what the owner of the API key may see in the inbox.
+
+Read messages. The first page holds the latest ones, oldest first within the page:
+
+```ts
+const { items, newestCursor } = await nateq.conversations.messages(id);
+const visible = items.filter((message) => !message.isInternal);
+
+// Later: only what has arrived since.
+if (newestCursor) await nateq.conversations.messages(id, { after: newestCursor });
+```
+
+> **Messages include internal notes.** Check `isInternal` before showing them to a customer.
+
+Reply, close and reopen:
+
+```ts
+await nateq.conversations.reply(id, { message: "Your order has shipped.", fileIds: [file.id] });
+await nateq.conversations.close(id);
+await nateq.conversations.reopen(id);
+```
+
+A reply is posted as the teammate who owns the API key, and **it pauses the AI agent on that conversation**. `reply()` cannot start a conversation. On WhatsApp, a template does that.
+
+## WhatsApp templates
+
+Send an approved template to start a conversation:
+
+```ts
+const { messageId } = await nateq.whatsapp.sendTemplate({
+  from: "+966500000000", // one of your connected numbers
+  phoneNumber: "+966511111111",
+  templateName: "order_update", // as named in WhatsApp Manager
+  language: "en",
+  bodyParameters: ["Sara", "A-100"],
+  contactName: "Sara",
+  idempotencyKey: "order-A-100-shipped",
+});
+```
+
+For an authentication template, pass `otpCode` and no other parameters.
+
+## Files
+
+Upload a file, then attach it to an email or a reply:
+
+```ts
+import { readFile } from "node:fs/promises";
+
+const file = await nateq.files.upload({
+  data: await readFile("invoice.pdf"), // Buffer, Uint8Array or Blob
+  filename: "invoice.pdf",
+});
+
+await nateq.emails.send({
+  toEmails: ["customer@example.com"],
+  subject: "Your invoice",
+  htmlBody: "<p>Attached.</p>",
+  attachmentIds: [file.id],
+});
+```
+
+Files can be up to 10 MB and are held in memory. The type comes from the filename's extension; pass `contentType` to override it.
+
+```ts
+await nateq.files.get(id);
+const { downloadUrl } = await nateq.files.downloadUrl(id); // temporary, works for anyone who has it
+await nateq.files.delete(id);
+```
+
+## Webhooks
+
+```ts
+const webhook = await nateq.webhooks.create({
+  name: "Order system",
+  url: "https://example.com/webhooks/nateq",
+  events: ["…"], // event codes
+});
+
+webhook.signingSecret; // shown only once — store it now
+```
+
+There are also `list()`, `get()`, `update()`, `delete()` and `test()`.
+
+Verify every delivery before you trust it. This needs no API key, but it does need the **raw** body.
+
+**Express** — use `express.raw()` on this route, before any `express.json()`:
+
+```ts
+import { NateqSignatureVerificationError, verifyWebhook } from "@nateq/sdk";
+
+app.post("/webhooks/nateq", express.raw({ type: "application/json" }), async (req, res) => {
+  let event;
+  try {
+    event = verifyWebhook(req.body, req.headers, process.env.NATEQ_WEBHOOK_SECRET!);
+  } catch (err) {
+    if (err instanceof NateqSignatureVerificationError) return res.sendStatus(400);
+    throw err;
+  }
+  // The same delivery can arrive twice. event.id stays the same, so skip repeats.
+  await queue.add(event.event, event, { jobId: event.id });
+  res.sendStatus(204);
+});
+```
+
+**Next.js** route handler:
+
+```ts
+export async function POST(request: Request) {
+  const event = verifyWebhook(await request.text(), request.headers, process.env.NATEQ_WEBHOOK_SECRET!);
+  // …
+  return new Response(null, { status: 204 });
+}
+```
+
+Deliveries more than 5 minutes old are rejected. Change that with `{ tolerance: seconds }` as the last argument.
+
 ## Errors
 
 Every failure is an instance of `NateqError`, with a specific subclass you can branch on:
@@ -165,14 +341,23 @@ try {
 | `NateqServerError` | 5xx. |
 | `NateqConnectionError` | No response: DNS, TLS, socket, offline. |
 | `NateqTimeoutError` | Timed out or aborted. |
+| `NateqSignatureVerificationError` | A webhook delivery that must not be trusted. |
 
 Errors carry `requestId` (from `X-Request-Id`) whenever the API supplies one — include it when contacting support.
 
 ## Retries and duplicate sends
 
-Reads (`get`, `list`) retry automatically on 429, 408, 5xx, and network errors, with exponential backoff and full jitter, honouring `Retry-After`.
+Every call retries on 429, with exponential backoff and full jitter, honouring `Retry-After`. After a timeout, 5xx, or network error it depends on the call:
 
-**`send()` is deliberately different.** Because the API has no idempotency key, a send that fails *after* reaching the server may already have delivered the mail — replaying it would send twice. So `send()` is only retried on **429**, which the API rejects during validation before any mail leaves, and is therefore provably safe.
+| Retried | Not retried |
+| --- | --- |
+| All reads | `emails.send()`, `conversations.reply()`, `whatsapp.sendTemplate()` |
+| `contacts.upsert()`, `upsertBatch()` | `contacts.create()`, `webhooks.create()`, `test()` |
+| `contacts.update()`, `webhooks.update()` | Deletes, `close()`, `reopen()` |
+
+**Messages are deliberately not repeated.** One that fails *after* reaching the server may already have been delivered — replaying it would send twice. A **429** is safe because the API rejects the request before anything leaves.
+
+`sendTemplate()` and `contacts.create()` accept an `idempotencyKey`. Repeating a call that **succeeded** with the same key returns the first result for 24 hours, so a job that runs twice sends once. It does not protect a call that failed with a 5xx: the API forgets the key, and a retry may send again.
 
 On a timeout or 5xx from `send()`, the SDK throws rather than guessing. If you must recover, check before resending:
 
@@ -194,7 +379,7 @@ try {
 ```ts
 const nateq = new Nateq({
   apiKey: process.env.NATEQ_API_KEY,
-  baseUrl: "https://api.nateq.io/api", // or NATEQ_BASE_URL
+  baseUrl: "https://api.nateq.io/api/v1", // or NATEQ_BASE_URL
   timeout: 30_000,                     // per attempt, ms
   maxRetries: 2,                       // 0 disables retries
   fetch: customFetch,                  // for proxies or tests

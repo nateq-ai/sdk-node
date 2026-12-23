@@ -18,6 +18,10 @@ export type NateqErrorCode =
   | "INSUFFICIENT_PERMISSION"
   | "IP_NOT_ALLOWED"
   | "RATE_LIMIT_EXCEEDED"
+  | "IDEMPOTENCY_IN_PROGRESS"
+  | "IDEMPOTENCY_KEY_REUSED"
+  | "SCAN_UNAVAILABLE"
+  | "WHATSAPP_ERROR"
   | (string & {});
 
 export class NateqError extends Error {
@@ -92,3 +96,6 @@ export class NateqTimeoutError extends NateqError {}
 
 /** Bad SDK usage — thrown before any network call (never carries a status). */
 export class NateqConfigurationError extends NateqError {}
+
+/** A webhook delivery could not be proven to come from Nateq. Reject it. */
+export class NateqSignatureVerificationError extends NateqError {}
