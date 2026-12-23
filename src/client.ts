@@ -1,6 +1,11 @@
+import { Contacts } from "./contacts.js";
+import { Conversations } from "./conversations.js";
 import { Emails } from "./emails.js";
 import { NateqConfigurationError } from "./errors.js";
+import { Files } from "./files.js";
 import { Transport, type FetchLike } from "./http.js";
+import { Webhooks } from "./webhooks.js";
+import { WhatsApp } from "./whatsapp.js";
 
 const VERSION = "0.1.0";
 
@@ -97,6 +102,16 @@ function resolveBaseUrl(explicit?: string): string {
 export class Nateq {
   /** Outbound email: send, get, list. */
   readonly emails: Emails;
+  /** Contacts: list, create, upsert, update, delete. */
+  readonly contacts: Contacts;
+  /** Conversations on every channel: list, read, reply, close, reopen. */
+  readonly conversations: Conversations;
+  /** Files: upload, look up, download, delete. */
+  readonly files: Files;
+  /** Webhook subscriptions. To check a delivery you received, use `verifyWebhook`. */
+  readonly webhooks: Webhooks;
+  /** WhatsApp template messages, which can start a conversation. */
+  readonly whatsapp: WhatsApp;
 
   readonly baseUrl: string;
 
@@ -124,6 +139,11 @@ export class Nateq {
     });
 
     this.emails = new Emails(transport);
+    this.contacts = new Contacts(transport);
+    this.conversations = new Conversations(transport);
+    this.files = new Files(transport);
+    this.webhooks = new Webhooks(transport);
+    this.whatsapp = new WhatsApp(transport);
   }
 
   /** Last four characters of the key, for logging which key is in use. */

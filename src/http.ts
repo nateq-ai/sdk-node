@@ -24,7 +24,7 @@ export interface TransportOptions {
 }
 
 export interface RequestOptions {
-  method: "GET" | "POST";
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   path: string;
   query?: Record<string, unknown> | undefined;
   body?: unknown;
@@ -38,7 +38,17 @@ export interface RequestOptions {
    * validation, before any mail leaves, so no duplicate can result.
    */
   retryOnAmbiguousFailure: boolean;
+  /** Extra request headers. */
+  headers?: Record<string, string> | undefined;
+  /**
+   * API error codes that prove this request did nothing yet, so it may be
+   * replayed even when an ambiguous failure may not.
+   */
+  retryOnCodes?: readonly string[];
 }
+
+/** Milliseconds allowed for a file upload, unless the client timeout is longer. */
+const STORAGE_TIMEOUT = 120_000;
 
 /**
  * The two error envelopes the API emits. Auth middleware returns the standard
@@ -76,8 +86,11 @@ function parseRetryAfter(headers: Headers): number | undefined {
 function buildUrl(baseUrl: string, path: string, query?: Record<string, unknown>): string {
   const url = new URL(baseUrl.replace(/\/+$/, "") + path);
   for (const [key, value] of Object.entries(query ?? {})) {
-    if (value === undefined || value === null) continue;
-    url.searchParams.set(key, String(value));
+    // A list repeats its key: tags[]=a&tags[]=b.
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (item === undefined || item === null) continue;
+      url.searchParams.append(key, String(item));
+    }
   }
   return url.toString();
 }
@@ -177,6 +190,7 @@ export class Transport {
           method: req.method,
           signal,
           headers: {
+            ...req.headers,
             // The key travels in the Authorization header only — never in the
             // URL, where it would land in server logs and browser history.
             Authorization: `Bearer ${apiKey}`,
@@ -219,6 +233,7 @@ export class Transport {
 
       const retriable =
         lastError instanceof NateqRateLimitError ||
+        (lastError.code !== undefined && req.retryOnCodes?.includes(lastError.code)) ||
         (req.retryOnAmbiguousFailure &&
           (lastError instanceof NateqServerError || response.status === 408));
 
@@ -228,5 +243,46 @@ export class Transport {
 
     /* istanbul ignore next — the loop always returns or throws. */
     throw lastError ?? new NateqError("Request failed");
+  }
+
+  /**
+   * Uploads bytes to a presigned storage URL.
+   *
+   * The API key is not sent: storage is a different host. The URL is itself a
+   * temporary credential, so no error raised here carries it, not even as `cause`.
+   */
+  async putToStorage(
+    url: string,
+    contents: Uint8Array,
+    contentType: string,
+    callerSignal?: AbortSignal,
+  ): Promise<void> {
+    const { timeout, maxRetries, fetch: doFetch } = this.options;
+
+    for (let attempt = 0; ; attempt++) {
+      const timeoutSignal = AbortSignal.timeout(Math.max(timeout, STORAGE_TIMEOUT));
+      let error: NateqError;
+      try {
+        const { ok, status } = await doFetch(url, {
+          method: "PUT",
+          headers: { "Content-Type": contentType },
+          body: contents as Uint8Array<ArrayBuffer>,
+          signal: callerSignal ? AbortSignal.any([callerSignal, timeoutSignal]) : timeoutSignal,
+        });
+        if (ok) return;
+        const message = `File storage rejected the upload with status ${status}`;
+        error = status >= 500 ? new NateqServerError(message, { status }) : new NateqError(message, { status });
+      } catch {
+        if (callerSignal?.aborted) throw new NateqTimeoutError("Request aborted by caller");
+        error = timeoutSignal.aborted
+          ? new NateqTimeoutError("Uploading to file storage timed out")
+          : new NateqConnectionError("Could not reach file storage");
+      }
+
+      // Repeating a PUT writes the same bytes to the same key.
+      const retriable = error.status === undefined || error.status >= 500;
+      if (!retriable || attempt >= maxRetries) throw error;
+      await sleep(backoffDelay(attempt), callerSignal);
+    }
   }
 }

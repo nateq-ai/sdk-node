@@ -1,3 +1,4 @@
+import { pathId } from "./envelope.js";
 import { NateqValidationError } from "./errors.js";
 import type { Transport } from "./http.js";
 import type {
@@ -56,11 +57,9 @@ export class Emails {
    * Requires an API key with the `emails:read` scope.
    */
   async get(id: string, opts: { signal?: AbortSignal } = {}): Promise<OutboundEmail> {
-    if (!id?.trim()) throw new NateqValidationError("`id` is required.");
-
     return this.transport.request<OutboundEmail>({
       method: "GET",
-      path: `/outbound-emails/${encodeURIComponent(id)}`,
+      path: `/outbound-emails/${pathId(id)}`,
       signal: opts.signal,
       retryOnAmbiguousFailure: true,
     });
