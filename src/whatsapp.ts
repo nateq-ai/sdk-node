@@ -8,7 +8,7 @@ export class WhatsApp {
 
   /**
    * Sends an approved template, which can start a conversation. Needs the
-   * `templates:write` scope.
+   * `templates:send` scope (`templates:write` includes it).
    *
    * The message appears in the inbox, on the contact's open WhatsApp conversation or a
    * new one. To answer in an existing conversation, use `client.conversations.reply()`.
