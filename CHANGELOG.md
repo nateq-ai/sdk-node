@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/nateq-ai/sdk-node/compare/v0.4.0...v0.4.1) (2026-12-27)
+
+
+### Documentation
+
+* name the scopes for sending templates and for webhook events ([#6](https://github.com/nateq-ai/sdk-node/issues/6)) ([4c797ea](https://github.com/nateq-ai/sdk-node/commit/4c797eaa97004c6245044f9a6028257823007c57))
+
 ## [0.4.0](https://github.com/nateq-ai/sdk-node/compare/v0.3.0...v0.4.0) (2026-12-23)
 
 
