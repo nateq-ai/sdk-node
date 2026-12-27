@@ -63,6 +63,7 @@ Create an API key in the Nateq developer portal and grant it the scopes it needs
 | `contacts:read` | `contacts.list()` |
 | `contacts:write` | Creating, updating and deleting contacts |
 | `conversations:read` | `conversations.list()`, `get()`, `messages()` |
+| `conversations:send` | `conversations.reply()` |
 | `conversations:write` | `conversations.reply()`, `close()`, `reopen()` |
 | `templates:send` | `whatsapp.sendTemplate()` |
 | `files:read` | `files.get()`, `files.downloadUrl()` |

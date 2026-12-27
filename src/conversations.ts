@@ -14,7 +14,8 @@ import type {
 /**
  * Conversations on every channel. Reachable at `client.conversations`.
  *
- * Reading needs the `conversations:read` scope, everything else `conversations:write`.
+ * Reading needs the `conversations:read` scope, replying `conversations:send`, and everything
+ * else `conversations:write`, which includes replying.
  */
 export class Conversations {
   constructor(private readonly transport: Transport) {}
