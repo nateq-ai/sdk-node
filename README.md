@@ -63,13 +63,14 @@ Create an API key in the Nateq developer portal and grant it the scopes it needs
 | `contacts:read` | `contacts.list()` |
 | `contacts:write` | Creating, updating and deleting contacts |
 | `conversations:read` | `conversations.list()`, `get()`, `messages()` |
+| `conversations:send` | `conversations.reply()` |
 | `conversations:write` | `conversations.reply()`, `close()`, `reopen()` |
-| `templates:write` | `whatsapp.sendTemplate()` |
+| `templates:send` | `whatsapp.sendTemplate()` |
 | `files:read` | `files.get()`, `files.downloadUrl()` |
 | `files:write` | `files.upload()`, `files.delete()` |
-| `webhooks:manage` | Everything under `webhooks` |
+| `webhooks:manage` | Everything under `webhooks`, with the read scope of each event you subscribe to |
 
-Grant only what the key needs — a key that just sends mail should not carry `emails:read`.
+Grant only what the key needs — a key that just sends mail should not carry `emails:read`. `templates:write` also sends templates, but it can edit and delete them too.
 
 The SDK reads `NATEQ_API_KEY` from the environment by default, which keeps the key out of your source:
 
@@ -267,13 +268,15 @@ await nateq.files.delete(id);
 const webhook = await nateq.webhooks.create({
   name: "Order system",
   url: "https://example.com/webhooks/nateq",
-  events: ["…"], // event codes
+  events: ["ticket.created"], // event codes
 });
 
 webhook.signingSecret; // shown only once — store it now
 ```
 
 There are also `list()`, `get()`, `update()`, `delete()` and `test()`.
+
+A webhook delivers customer data, so besides `webhooks:manage` the key needs the read scope of every event it subscribes to, such as `tickets:read` for `ticket.created`. `GET /api/v1/webhooks/events` lists the `requiredScope` of each event. Events without one can only be set up in the Nateq app.
 
 Verify every delivery before you trust it. This needs no API key, but it does need the **raw** body.
 
